@@ -1,7 +1,9 @@
 package skullsanctum.portable;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -14,10 +16,10 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.RenderShape;
-import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.sounds.BlockSoundSet;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.pathfinder.PathComputationType;
 import net.minecraft.world.phys.BlockHitResult;
@@ -36,8 +38,7 @@ public class PortableAtlasBlock extends BaseEntityBlock {
     /** The skull's 8 pixels, in the middle of the block; it floats around that. */
     private static final VoxelShape SHAPE = Block.box(4, 4, 4, 12, 12, 12);
     /** Bone when broken, stepped on or hit; setting it down has a sound of its own ({@link #setPlacedBy}). */
-    public static final SoundType SOUND = new SoundType(1.0f, 1.0f, SoundEvents.BONE_BLOCK_BREAK, SoundEvents.BONE_BLOCK_STEP,
-            SoundEvents.EMPTY, SoundEvents.BONE_BLOCK_HIT, SoundEvents.BONE_BLOCK_FALL);
+    public static final ResourceKey<BlockSoundSet> SOUND = ResourceKey.create(Registries.BLOCK_SOUND_SET, SkullSanctum.id("portable_atlas"));
 
     public PortableAtlasBlock(Properties properties) {
         super(properties);

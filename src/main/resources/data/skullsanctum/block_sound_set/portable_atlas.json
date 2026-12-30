@@ -1,0 +1,6 @@
+{
+  "break_sound": "minecraft:block.bone_block.break",
+  "fall_sound": "minecraft:block.bone_block.fall",
+  "hit_sound": "minecraft:block.bone_block.hit",
+  "step_sound": "minecraft:block.bone_block.step"
+}

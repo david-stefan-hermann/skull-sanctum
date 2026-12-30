@@ -42,8 +42,9 @@ public class TankScreen extends AbstractContainerScreen<TankMenu> {
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
-        super.extractBackground(g, mouseX, mouseY, partialTick);
+    public void extractBackground(GuiGraphicsExtractor g) {
+        super.extractBackground(g);
+        int mouseX = g.mouseX(), mouseY = g.mouseY();
         SanctumUi.stone(g, leftPos, topPos, WIDTH, HEIGHT);
         SanctumUi.header(g, font, leftPos, topPos, title);
         int fill = fill();
@@ -67,7 +68,7 @@ public class TankScreen extends AbstractContainerScreen<TankMenu> {
     }
 
     @Override
-    protected void extractLabels(GuiGraphicsExtractor g, int mouseX, int mouseY) {
+    protected void extractLabels(GuiGraphicsExtractor g) {
         g.text(font, playerInventoryTitle, inventoryLabelX, inventoryLabelY, SanctumUi.LABEL, false);
     }
 }

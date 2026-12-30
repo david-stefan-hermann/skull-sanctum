@@ -2,7 +2,7 @@ package skullsanctum.client.screen;
 
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.renderer.Sheets;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.resources.model.sprite.SpriteId;
@@ -243,7 +243,7 @@ public final class SanctumUi {
             g.enableScissor(x + inside, row, x + w - inside, row + rows);
             for (int tileY = y + 1; tileY < row + rows; tileY += 16) {
                 for (int tileX = x; tileX < x + w; tileX += 16) {
-                    if (tileY + 16 > row) g.blitSprite(RenderPipelines.GUI_TEXTURED, souls, tileX, tileY, 16, 16);
+                    if (tileY + 16 > row) g.blitSprite(GuiPipeline.TEXTURED, souls, tileX, tileY, 16, 16);
                 }
             }
             g.disableScissor();

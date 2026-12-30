@@ -1,6 +1,7 @@
 package skullsanctum;
 
 import bcf.guidebook.GuideBookItem;
+import com.mojang.serialization.Codec;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.creativetab.v1.FabricCreativeModeTab;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
@@ -16,6 +17,7 @@ import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.packs.PackType;
@@ -24,8 +26,8 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Rarity;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.sounds.BlockSoundSets;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.level.material.PushReaction;
@@ -55,11 +57,11 @@ public final class SkullSanctum implements ModInitializer {
 
     /** The heart of the sanctum: sacrifices go in here, and a right click checks and forms the structure. */
     public static final Block SACRIFICIAL_ALTAR = block("sacrificial_altar", props -> new SacrificialAltarBlock(props
-            .mapColor(MapColor.COLOR_BLACK).strength(3.5f, 9.0f).sound(SoundType.POLISHED_DEEPSLATE)
+            .mapColor(MapColor.COLOR_BLACK).strength(3.5f, 9.0f).sound(BlockSoundSets.POLISHED_DEEPSLATE)
             .requiresCorrectToolForDrops().lightLevel(state -> state.getValue(SacrificialAltarBlock.FORMED) ? 7 : 0)));
     /** What the sanctum's cauldron turns into: holds the souls. Never crafted, breaking it gives the cauldron back. */
     public static final Block SOUL_TANK = block("soul_tank", props -> new SoulTankBlock(props
-            .mapColor(MapColor.STONE).strength(2.0f).sound(SoundType.METAL).requiresCorrectToolForDrops().noOcclusion()));
+            .mapColor(MapColor.STONE).strength(2.0f).sound(BlockSoundSets.METAL).requiresCorrectToolForDrops().noOcclusion()));
             // no light of its own, burning or not: the souls and the flame glow in their models without lighting up the tank
 
     /** What the sanctum's enchanting table turns into: opens the head browser. Breaking it gives the table back. */
@@ -88,6 +90,11 @@ public final class SkullSanctum implements ModInitializer {
     public static final DataComponentType<GlobalPos> BOUND_ALTAR = Registry.register(BuiltInRegistries.DATA_COMPONENT_TYPE,
             id("bound_altar"), DataComponentType.<GlobalPos>builder().persistent(GlobalPos.CODEC)
                     .networkSynchronized(GlobalPos.STREAM_CODEC).build());
+
+    /** The fraction of a soul left over in an altar that was broken, less than 1. */
+    public static final DataComponentType<Double> SOUL_FRACTION = Registry.register(BuiltInRegistries.DATA_COMPONENT_TYPE,
+            id("soul_fraction"), DataComponentType.<Double>builder().persistent(Codec.doubleRange(0, 1))
+                    .networkSynchronized(ByteBufCodecs.DOUBLE).build());
 
     /** Everything the mod adds in one book. */
     public static final Item GUIDE_BOOK = item("guide_book", props -> new GuideBookItem(props.stacksTo(1), GuideBook.BOOK));

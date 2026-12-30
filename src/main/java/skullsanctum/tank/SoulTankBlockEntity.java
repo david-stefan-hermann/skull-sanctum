@@ -19,6 +19,7 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.phys.AABB;
 import skullsanctum.altar.SacrificialAltarBlockEntity;
 import skullsanctum.altar.Sanctum;
+import skullsanctum.altar.SanctumDrops;
 
 import java.util.List;
 import skullsanctum.Config;
@@ -126,7 +127,7 @@ public class SoulTankBlockEntity extends BlockEntity implements ExtendedMenuProv
     private void burnThrown(ServerLevel level) {
         AABB inside = new AABB(worldPosition.getX() + 0.125, worldPosition.getY() + 0.2, worldPosition.getZ() + 0.125,
                 worldPosition.getX() + 0.875, worldPosition.getY() + 1.1, worldPosition.getZ() + 0.875);
-        List<ItemEntity> items = level.getEntitiesOfClass(ItemEntity.class, inside, ItemEntity::isAlive);
+        List<ItemEntity> items = level.getEntitiesOfClass(ItemEntity.class, inside, item -> item.isAlive() && !SanctumDrops.isMarked(item));
         if (items.isEmpty()) return;
         SacrificialAltarBlockEntity altar = Sanctum.altarOfTank(level, worldPosition);
         if (altar == null) return;

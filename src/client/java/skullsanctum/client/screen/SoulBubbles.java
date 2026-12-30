@@ -2,6 +2,7 @@ package skullsanctum.client.screen;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.RandomSource;
 
@@ -40,7 +41,8 @@ public final class SoulBubbles {
             if (bubble.height() + bubble.speed() >= fill - 1) {
                 it.remove();
                 if (random.nextInt(4) == 0) {
-                    Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.LAVA_POP, 1.3f + random.nextFloat() * 0.5f, 0.12f));
+                    Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(
+                            BuiltInRegistries.SOUND_EVENT.wrapAsHolder(SoundEvents.LAVA_POP), 1.3f + random.nextFloat() * 0.5f, 0.12f));
                 }
             } else {
                 it.set(new Bubble(bubble.across(), bubble.height() + bubble.speed(), bubble.speed()));

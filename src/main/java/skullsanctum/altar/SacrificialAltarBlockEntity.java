@@ -3,7 +3,9 @@ package skullsanctum.altar;
 import net.fabricmc.fabric.api.menu.v1.ExtendedMenuProvider;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.HolderLookup;
+import net.minecraft.core.HolderGetter;
+import net.minecraft.core.component.DataComponentGetter;
+import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
@@ -35,7 +37,8 @@ import java.util.Optional;
 
 /**
  * The altar's memory of its sanctum: whether it is awake, where its soul tank and its enchanting table stand, and the
- * fraction of a soul left over from the last sacrifices. An awake altar checks every second that the three still
+ * fraction of a soul left over from the last sacrifices, which outlasts the sanctum and goes with the altar's item
+ * ({@link SkullSanctum#SOUL_FRACTION}). An awake altar checks every second that the three still
  * share a 3 × 3 × 3 box and falls asleep when one of them is gone.
  */
 public class SacrificialAltarBlockEntity extends BlockEntity implements ExtendedMenuProvider<BlockPos> {
@@ -104,7 +107,6 @@ public class SacrificialAltarBlockEntity extends BlockEntity implements Extended
         formed = true;
         tankPos = core.tank();
         tablePos = core.table();
-        residue = 0;
         if (!level.getBlockState(tankPos).is(SkullSanctum.SOUL_TANK)) {
             level.setBlockAndUpdate(tankPos, SkullSanctum.SOUL_TANK.defaultBlockState());
         }
@@ -162,7 +164,7 @@ public class SacrificialAltarBlockEntity extends BlockEntity implements Extended
     private void burnThrown(ServerLevel level) {
         AABB top = new AABB(worldPosition.getX(), worldPosition.getY() + 0.75, worldPosition.getZ(),
                 worldPosition.getX() + 1, worldPosition.getY() + 1.5, worldPosition.getZ() + 1);
-        List<ItemEntity> items = level.getEntitiesOfClass(ItemEntity.class, top, ItemEntity::isAlive);
+        List<ItemEntity> items = level.getEntitiesOfClass(ItemEntity.class, top, item -> item.isAlive() && !SanctumDrops.isMarked(item));
         if (items.isEmpty()) return;
         Sacrifice result = sacrifice(items.stream().map(ItemEntity::getItem).toList());
         for (ItemEntity item : items) {
@@ -177,9 +179,11 @@ public class SacrificialAltarBlockEntity extends BlockEntity implements Extended
 
     /**
      * Burns what is worth souls from these stacks (they shrink), as long as the tank has room; the rest stays. The
-     * souls go into the tank, a fraction of a soul waits in the altar for the next sacrifice.
+     * souls go into the tank, a fraction of a soul waits in the altar for the next sacrifice. A sanctum that lost a block
+     * since the last check burns nothing and falls asleep at once.
      */
     public Sacrifice sacrifice(Iterable<ItemStack> stacks) {
+        if (formed && level instanceof ServerLevel serverLevel && !intact(serverLevel)) unform(serverLevel);
         SoulTankBlockEntity tank = tank();
         if (tank == null) return new Sacrifice(0, 0);
         int room = tank.room(), burned = 0, souls = 0;
@@ -247,8 +251,28 @@ public class SacrificialAltarBlockEntity extends BlockEntity implements Extended
     }
 
     @Override
-    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+    public CompoundTag getUpdateTag(HolderGetter.Provider registries) {
         return saveCustomOnly(registries);
+    }
+
+    // ---- the fraction of a soul comes and goes with the item ---------------------------------------------------------
+
+    @Override
+    protected void applyImplicitComponents(DataComponentGetter components) {
+        super.applyImplicitComponents(components);
+        residue = components.getOrDefault(SkullSanctum.SOUL_FRACTION, 0.0);
+    }
+
+    /** Without a fraction the item stays plain and stacks with new altars. */
+    @Override
+    protected void collectImplicitComponents(DataComponentMap.Builder builder) {
+        super.collectImplicitComponents(builder);
+        if (residue > 1e-9) builder.set(SkullSanctum.SOUL_FRACTION, residue);
+    }
+
+    @Override
+    public void removeComponentsFromTag(ValueOutput out) {
+        out.discard("residue");
     }
 
     // ---- persistence ---------------------------------------------------------------------------------------------

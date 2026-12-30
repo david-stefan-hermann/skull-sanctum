@@ -32,7 +32,7 @@ public class TankMenu extends AbstractContainerMenu {
         super(SkullSanctum.TANK_MENU, containerId);
         this.window = window;
         this.data = data;
-        addSlot(new Slot(window, 0, SLOT_X, SLOT_Y) {
+        addSlot(new Slot(window, 0, SLOT_X, SLOT_Y, Slot.Section.CONTAINER) {
             @Override
             public boolean mayPlace(ItemStack stack) {
                 return stack.is(SkullSanctum.SOUL);

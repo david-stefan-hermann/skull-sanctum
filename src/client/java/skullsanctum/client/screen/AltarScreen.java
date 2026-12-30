@@ -119,8 +119,8 @@ public class AltarScreen extends AbstractContainerScreen<AltarMenu> {
     // ---- drawing -------------------------------------------------------------------------------------------------
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
-        super.extractBackground(g, mouseX, mouseY, partialTick);
+    public void extractBackground(GuiGraphicsExtractor g) {
+        super.extractBackground(g);
         int x = leftPos, y = topPos;
         SanctumUi.stone(g, x, y, WIDTH, imageHeight);
         SanctumUi.header(g, font, x, y, title);
@@ -134,12 +134,12 @@ public class AltarScreen extends AbstractContainerScreen<AltarMenu> {
             }
         }
         boolean active = canSacrifice();
-        seal(g, x + SEAL_X, y + SEAL_Y, SEAL_D, active, active && overSeal(mouseX, mouseY));
+        seal(g, x + SEAL_X, y + SEAL_Y, SEAL_D, active, active && overSeal(g.mouseX(), g.mouseY()));
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
-        super.extractRenderState(g, mouseX, mouseY, partialTick);
+    public void extractRenderState(GuiGraphicsExtractor g) {
+        super.extractRenderState(g);
         for (float[] s : sparks) { // above the items, fading out
             int alpha = (int) (Math.min(1, s[4] / 15f) * 255);
             int size = s[4] > 25 ? 2 : 1;
@@ -149,7 +149,7 @@ public class AltarScreen extends AbstractContainerScreen<AltarMenu> {
     }
 
     @Override
-    protected void extractLabels(GuiGraphicsExtractor g, int mouseX, int mouseY) {
+    protected void extractLabels(GuiGraphicsExtractor g) {
         g.text(font, playerInventoryTitle, inventoryLabelX, inventoryLabelY, SanctumUi.LABEL, false);
         Component souls = Component.translatable("gui.skullsanctum.souls", amount());
         g.text(font, souls, COLUMN - font.width(souls) / 2, 33, worthSomething() ? SanctumUi.INK_GREEN : SanctumUi.INK, false);

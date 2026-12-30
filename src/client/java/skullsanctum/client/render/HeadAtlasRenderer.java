@@ -62,8 +62,8 @@ public class HeadAtlasRenderer implements BlockEntityRenderer<HeadAtlasBlockEnti
         pose.rotateDegrees(Axis.ZP, 80.0f);
         float left = Mth.frac(state.flip + 0.25f) * 1.6f - 0.3f;
         float right = Mth.frac(state.flip + 0.75f) * 1.6f - 0.3f;
-        BookModel.State model = BookModel.State.forAnimation(state.time, Mth.clamp(left, 0.0f, 1.0f),
-                Mth.clamp(right, 0.0f, 1.0f), state.open);
+        BookModel.State model = BookModel.State.forAnimation(state.time, Math.clamp(left, 0.0f, 1.0f),
+                Math.clamp(right, 0.0f, 1.0f), state.open);
         collector.submitModel(book, model, pose, state.lightCoords, OverlayTexture.NO_OVERLAY, -1, BOOK, sprites, 0);
         // the block being broken: its own pass, like vanilla's enchanting table
         if (state.breakProgress != null) {

@@ -22,7 +22,9 @@ import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.DirectionalBlock;
 import net.minecraft.world.level.block.LayeredCauldronBlock;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.HopperBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
@@ -34,6 +36,7 @@ import skullsanctum.altar.SacrificeValues;
 import skullsanctum.altar.SacrificialAltarBlock;
 import skullsanctum.altar.SacrificialAltarBlockEntity;
 import skullsanctum.altar.Sanctum;
+import skullsanctum.altar.SanctumDrops;
 import skullsanctum.altar.SanctumPattern;
 import skullsanctum.portable.PortableAtlasBlockEntity;
 import skullsanctum.shop.Favourites;
@@ -57,14 +60,15 @@ import java.util.UUID;
 /**
  * Dev-only check, active with {@code -Dskullsanctum.selftest} ({@code ./gradlew runServer -PselfTest}): builds
  * sanctums on platforms high above spawn in every orientation, forms and breaks them, sacrifices by screen and by
- * throwing, takes souls out of the tank and checks that hoppers cannot, buys heads from a test catalog, binds a
+ * throwing, takes sanctums apart in every way without burning their parts, moves an altar with its fraction of a soul,
+ * takes souls out of the tank and checks that hoppers cannot, buys heads from a test catalog, binds a
  * portable Head Atlas and uses it from the Nether, checks the recipes and the book's keys, writes
  * run/skullsanctum-selftest/summary.txt and stops the server.
  */
 final class DevSelfTest {
     private static final String PROPERTY = "skullsanctum.selftest";
     private static final int Y = 200;
-    private static final int SLOTS = 20;
+    private static final int SLOTS = 48;
     private static final int WARM_UP = 20 * 120;
     private static int ticks;
     private static boolean done;
@@ -132,6 +136,8 @@ final class DevSelfTest {
         shop(server, altar);
         portable(server, altar);
         breaking();
+        dismantling();
+        fraction();
         recipes(server);
         heads();
         bookKeys();
@@ -442,6 +448,190 @@ final class DevSelfTest {
         check("breaking the altar turns the tank back into a cauldron and the Head Atlas into an enchanting table",
                 level.getBlockState(secondTank).is(Blocks.CAULDRON) && level.getBlockState(secondTable).is(Blocks.ENCHANTING_TABLE),
                 level.getBlockState(secondTank) + ", " + level.getBlockState(secondTable));
+    }
+
+    /** The sanctum's parts fall onto the altar and into the tank while it is taken apart, and none of them burns. */
+    private void dismantling() {
+        SacrificialAltarBlockEntity a = formedSanctum(Direction.SOUTH);
+        BlockPos tank = a.tankPos();
+        dismantle("the Head Atlas by hand", a, () -> dig(a.tablePos()));
+        SacrificialAltarBlockEntity b = formedSanctum(Direction.SOUTH);
+        dismantle("the tank by hand", b, () -> dig(b.tankPos()));
+        SacrificialAltarBlockEntity c = formedSanctum(Direction.SOUTH);
+        dismantle("the altar by hand", c, () -> dig(c.getBlockPos()));
+        SacrificialAltarBlockEntity d = formedSanctum(Direction.SOUTH);
+        dismantle("the tank, then the Head Atlas, then the altar", d, () -> {
+            BlockPos table = d.tablePos();
+            dig(d.tankPos());
+            dig(table);
+            dig(d.getBlockPos());
+        });
+        SacrificialAltarBlockEntity e = formedSanctum(Direction.SOUTH);
+        dismantle("the Head Atlas, then the tank", e, () -> {
+            dig(e.tablePos());
+            dig(e.tankPos());
+        });
+        SacrificialAltarBlockEntity f = formedSanctum(Direction.SOUTH);
+        dismantle("everything but the core by hand", f, () -> {
+            for (SanctumPattern.Part part : SanctumPattern.template(f.getBlockPos(), Direction.SOUTH)) {
+                if (!part.pos().equals(f.tankPos()) && !part.pos().equals(f.tablePos())) dig(part.pos());
+            }
+        });
+        check("the sanctum stays awake without its decoration", f.formed(), "");
+
+        // an explosion at every corner of the shrine, so that now the altar, now the tank, now the table survives
+        for (BlockPos corner : List.of(new BlockPos(3, 1, 0), new BlockPos(-2, 1, -1), new BlockPos(1, 3, -1), new BlockPos(1, 1, 3))) {
+            SacrificialAltarBlockEntity g = formedSanctum(Direction.SOUTH);
+            BlockPos at = g.getBlockPos().offset(corner);
+            dismantle("an explosion at " + corner.toShortString(), g, () -> level.explode(null, at.getX() + 0.5, at.getY() + 0.5,
+                    at.getZ() + 0.5, 3, Level.ExplosionInteraction.TNT));
+        }
+
+        SacrificialAltarBlockEntity h = formedSanctum(Direction.SOUTH);
+        BlockPos skull = h.getBlockPos().east(), piston = skull.south();
+        dismantle("the skull by a piston", h, () -> {
+            level.setBlock(piston.south(), Blocks.REDSTONE_BLOCK.defaultBlockState(), 2);
+            level.setBlock(piston, Blocks.PISTON.defaultBlockState().setValue(DirectionalBlock.FACING, Direction.NORTH), 2);
+            level.getBlockState(piston).triggerEvent(level, piston, 0, Direction.NORTH.get3DDataValue());
+        });
+
+        // two sanctums side by side: what falls out of the one is no offering for the other
+        SacrificialAltarBlockEntity i = formedSanctum(Direction.SOUTH);
+        BlockPos other = i.getBlockPos().offset(0, 0, 3);
+        level.setBlockAndUpdate(other, altarFacing(Direction.SOUTH));
+        level.setBlockAndUpdate(other.east(), Blocks.CAULDRON.defaultBlockState());
+        level.setBlockAndUpdate(other.south(), Blocks.ENCHANTING_TABLE.defaultBlockState());
+        SacrificialAltarBlockEntity neighbour = altar(other);
+        neighbour.use(alice);
+        BlockPos first = i.getBlockPos();
+        dismantle("the sanctum next door", neighbour, () -> dig(first));
+
+        // the same item thrown in on purpose burns, beside a part that does not
+        SacrificialAltarBlockEntity k = formedSanctum(Direction.SOUTH);
+        dig(k.getBlockPos().east());
+        ItemEntity part = drops(k.getBlockPos()).get(0);
+        onto(k.getBlockPos(), part);
+        ItemEntity gift = new ItemEntity(level, part.getX(), part.getY(), part.getZ(), new ItemStack(Items.WITHER_SKELETON_SKULL));
+        level.addFreshEntity(gift);
+        for (int t = 0; t < 45; t++) {
+            gift.tick();
+            part.tick();
+        }
+        check("a part and the same item thrown in stay two stacks", gift.isAlive() && part.isAlive() && gift.getItem().getCount() == 1
+                && part.getItem().getCount() == 1, gift.getItem() + ", " + part.getItem());
+        onto(k.getBlockPos(), part);
+        onto(k.getBlockPos(), gift);
+        for (int t = 0; t < 10; t++) k.serverTick(level);
+        int worth = (int) SacrificeValues.value(new ItemStack(Items.WITHER_SKELETON_SKULL));
+        check("a skull thrown in burns, the shrine's own skull beside it does not", gift.isRemoved() && part.isAlive()
+                && k.tank().souls() == worth, "tank " + k.tank().souls() + " of " + worth);
+        part.discard();
+        ItemEntity again = new ItemEntity(level, part.getX(), part.getY(), part.getZ(), part.getItem().copy());
+        level.addFreshEntity(again); // picked up and thrown
+        for (int t = 0; t < 10; t++) k.serverTick(level);
+        check("picked up and thrown in, the shrine's skull burns too", again.isRemoved() && k.tank().souls() == 2 * worth, "tank " + k.tank().souls());
+
+        // rebuilt while its old parts still lie on it
+        level.setBlockAndUpdate(a.tablePos(), Blocks.ENCHANTING_TABLE.defaultBlockState());
+        a.use(alice);
+        boolean formed = a.formed() && a.tankPos().equals(tank);
+        List<ItemEntity> old = drops(a.getBlockPos()).stream().filter(item -> !item.getItem().is(SkullSanctum.SOUL)).toList();
+        for (int t = 0; t < 30; t++) a.serverTick(level);
+        check("awake again, the altar still leaves its old parts alone", formed && !old.isEmpty() && old.stream().allMatch(ItemEntity::isAlive),
+                old.stream().map(ItemEntity::getItem).toList().toString());
+    }
+
+    /** Takes a sanctum with 100 souls apart, puts every drop onto the altar and into the tank, and lets both look for offerings. */
+    private void dismantle(String how, SacrificialAltarBlockEntity altar, Runnable breaking) {
+        BlockPos altarPos = altar.getBlockPos(), tankPos = altar.tankPos();
+        altar.tank().setSouls(100);
+        breaking.run();
+        // an explosion also digs cobblestone out of the platform, which is no part of the shrine
+        List<ItemEntity> parts = drops(altarPos).stream().filter(item -> !item.getItem().is(SkullSanctum.SOUL)
+                && !item.getItem().is(Items.COBBLESTONE)).toList();
+        int before = parts.stream().mapToInt(item -> item.getItem().getCount()).sum();
+        for (BlockPos pos : List.of(altarPos, tankPos)) {
+            for (ItemEntity item : parts) onto(pos, item);
+            for (int i = 0; i < 25; i++) {
+                if (level.getBlockEntity(tankPos) instanceof SoulTankBlockEntity tank) tank.serverTick(level, level.getBlockState(tankPos));
+                if (level.getBlockEntity(altarPos) instanceof SacrificialAltarBlockEntity still) still.serverTick(level);
+            }
+        }
+        int left = parts.stream().filter(ItemEntity::isAlive).mapToInt(item -> item.getItem().getCount()).sum();
+        int souls = drops(altarPos).stream().filter(item -> item.getItem().is(SkullSanctum.SOUL)).mapToInt(item -> item.getItem().getCount()).sum();
+        if (level.getBlockEntity(tankPos) instanceof SoulTankBlockEntity tank) souls += tank.souls();
+        // an explosion may destroy souls that lie about, it never makes any
+        boolean exact = how.startsWith("an explosion") ? souls <= 100 : souls == 100;
+        check("parts do not burn: " + how, before > 0 && left == before && exact, before + " dropped, " + left + " left, souls " + souls);
+    }
+
+    private void dig(BlockPos pos) {
+        alice.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.NETHERITE_PICKAXE));
+        alice.gameMode.destroyBlock(pos);
+        alice.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+    }
+
+    private List<ItemEntity> drops(BlockPos around) {
+        return level.getEntitiesOfClass(ItemEntity.class, new AABB(around).inflate(8), ItemEntity::isAlive);
+    }
+
+    private static void onto(BlockPos pos, ItemEntity item) {
+        item.setPos(pos.getX() + 0.5, pos.getY() + 0.8, pos.getZ() + 0.5);
+        item.setDeltaMovement(Vec3.ZERO);
+    }
+
+    /** The altar's fraction of a soul outlasts the sanctum, the altar's way through an inventory and a restart. */
+    private void fraction() {
+        SacrificialAltarBlockEntity altar = formedSanctum(Direction.SOUTH);
+        BlockPos pos = altar.getBlockPos(), tankPos = altar.tankPos(), tablePos = altar.tablePos();
+        altar.sacrifice(List.of(new ItemStack(Items.COBBLESTONE, 48)));
+        double kept = altar.residue();
+        check("48 cobblestone leave a fraction of a soul in the altar", kept > 0 && kept < 1, String.valueOf(kept));
+        dig(tablePos);
+        for (int i = 0; i < 20; i++) altar.serverTick(level);
+        level.setBlockAndUpdate(tablePos, Blocks.ENCHANTING_TABLE.defaultBlockState());
+        altar.use(alice);
+        check("the fraction is still there after the Head Atlas was broken and replaced", altar.formed() && altar.residue() == kept, String.valueOf(altar.residue()));
+        dig(tankPos);
+        for (int i = 0; i < 20; i++) altar.serverTick(level);
+        level.setBlockAndUpdate(tankPos, Blocks.CAULDRON.defaultBlockState());
+        altar.use(alice);
+        check("and after the tank was", altar.formed() && altar.residue() == kept, String.valueOf(altar.residue()));
+
+        dig(pos);
+        List<ItemStack> altars = drops(pos).stream().map(ItemEntity::getItem).filter(s -> s.is(SkullSanctum.SACRIFICIAL_ALTAR_ITEM)).toList();
+        check("the broken altar takes it along", altars.size() == 1 && altars.get(0).getCount() == 1
+                && Double.valueOf(kept).equals(altars.get(0).get(SkullSanctum.SOUL_FRACTION)), altars.toString());
+        ItemStack item = altars.get(0);
+        var ops = RegistryOps.create(JsonOps.INSTANCE, level.registryAccess());
+        ItemStack loaded = ItemStack.CODEC.encodeStart(ops, item).flatMap(json -> ItemStack.CODEC.parse(ops, json)).result().orElse(ItemStack.EMPTY);
+        check("as an item it saves and loads", ItemStack.matches(item, loaded), loaded.toString());
+        alice.setItemInHand(InteractionHand.MAIN_HAND, loaded);
+        alice.setPos(pos.getX() + 0.5, pos.getY(), pos.getZ() + 2.5);
+        alice.gameMode.useItemOn(alice, level, loaded, InteractionHand.MAIN_HAND,
+                new BlockHitResult(Vec3.atCenterOf(pos.below()).add(0, 0.5, 0), Direction.UP, pos.below(), false));
+        alice.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        SacrificialAltarBlockEntity moved = altar(pos);
+        check("set down again the altar has it, once", loaded.isEmpty() && moved != null && moved.residue() == kept, moved == null ? "no altar" : String.valueOf(moved.residue()));
+        BlockEntity restarted = BlockEntity.loadStatic(pos, moved.getBlockState(), moved.saveWithFullMetadata(level.registryAccess()), level.registryAccess());
+        check("it survives a restart", restarted instanceof SacrificialAltarBlockEntity saved && saved.residue() == kept, "");
+        moved.use(alice);
+        int missing = (int) Math.ceil((1 - kept) / SacrificeValues.value(new ItemStack(Items.COBBLESTONE)) - 1e-6);
+        SacrificialAltarBlockEntity.Sacrifice one = moved.sacrifice(List.of(new ItemStack(Items.COBBLESTONE, missing)));
+        check("the rest of the soul completes it: one soul, not two", moved.formed() && one.souls() == 1 && moved.tank().souls() == 1 && moved.residue() < kept,
+                missing + " cobblestone, " + one + ", left " + moved.residue());
+
+        SacrificialAltarBlockEntity blasted = formedSanctum(Direction.SOUTH);
+        BlockPos at = blasted.getBlockPos();
+        blasted.sacrifice(List.of(new ItemStack(Items.COBBLESTONE, 48)));
+        level.destroyBlock(at, true);
+        check("broken without a player it takes the fraction along too", drops(at).stream().anyMatch(e -> e.getItem().is(SkullSanctum.SACRIFICIAL_ALTAR_ITEM)
+                && Double.valueOf(kept).equals(e.getItem().get(SkullSanctum.SOUL_FRACTION))), "");
+        BlockPos plain = platform();
+        level.setBlockAndUpdate(plain, altarFacing(Direction.SOUTH));
+        dig(plain);
+        check("an altar without a fraction drops as a plain one and stacks with new ones", drops(plain).stream().map(ItemEntity::getItem)
+                .anyMatch(s -> ItemStack.isSameItemSameComponents(s, new ItemStack(SkullSanctum.SACRIFICIAL_ALTAR_ITEM))), "");
     }
 
     // ------------------------------------------------------------------ recipes, heads, book

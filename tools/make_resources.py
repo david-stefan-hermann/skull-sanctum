@@ -112,6 +112,9 @@ write(f'assets/{NS}/models/block/portable_atlas.json', {
 write(f'assets/{NS}/blockstates/portable_atlas.json', {'variants': {'': {'model': f'{NS}:block/portable_atlas'}}})
 write(f'assets/{NS}/items/portable_atlas.json', {'model': {'type': 'minecraft:model', 'model': f'{NS}:block/portable_atlas'}})
 # breaking it keeps the altar it is bound to
+# bone when broken, stepped on or hit; no place_sound: setting it down has a sound of its own (PortableAtlasBlock.setPlacedBy)
+write(f'data/{NS}/block_sound_set/portable_atlas.json', {
+    f'{part}_sound': f'minecraft:block.bone_block.{part}' for part in ('break', 'fall', 'hit', 'step')})
 write(f'data/{NS}/loot_table/blocks/portable_atlas.json', {
     'type': 'minecraft:block', 'random_sequence': f'{NS}:blocks/portable_atlas',
     'pools': [{'rolls': 1, 'bonus_rolls': 0, 'condition': {'type': 'minecraft:survives_explosion'},
@@ -128,10 +131,12 @@ write(f'assets/{NS}/particles/soul_bubble.json', {'textures': [f'{NS}:soul_bubbl
 
 # ---------------------------------------------------------------- loot, tags
 
+# the altar keeps its fraction of a soul
 write(f'data/{NS}/loot_table/blocks/sacrificial_altar.json', {
     'type': 'minecraft:block', 'random_sequence': f'{NS}:blocks/sacrificial_altar',
     'pools': [{'rolls': 1, 'bonus_rolls': 0, 'condition': {'type': 'minecraft:survives_explosion'},
-               'entries': [{'type': 'minecraft:item', 'name': f'{NS}:sacrificial_altar'}]}]})
+               'entries': [{'type': 'minecraft:item', 'name': f'{NS}:sacrificial_altar', 'modifier': {
+                   'type': 'minecraft:copy_components', 'source': 'block_entity', 'include': [f'{NS}:soul_fraction']}}]}]})
 write(f'data/{NS}/loot_table/blocks/soul_tank.json', {
     'type': 'minecraft:block', 'random_sequence': f'{NS}:blocks/soul_tank',
     'pools': [{'rolls': 1, 'bonus_rolls': 0, 'condition': {'type': 'minecraft:survives_explosion'},

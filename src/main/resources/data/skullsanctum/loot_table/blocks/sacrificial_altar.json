@@ -11,7 +11,14 @@
       "entries": [
         {
           "type": "minecraft:item",
-          "name": "skullsanctum:sacrificial_altar"
+          "name": "skullsanctum:sacrificial_altar",
+          "modifier": {
+            "type": "minecraft:copy_components",
+            "source": "block_entity",
+            "include": [
+              "skullsanctum:soul_fraction"
+            ]
+          }
         }
       ]
     }

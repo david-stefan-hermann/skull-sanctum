@@ -43,10 +43,10 @@ public class HeadAtlasBlockEntity extends BlockEntity {
         atlas.tRot = Mth.wrapDegrees(atlas.tRot * Mth.RAD_TO_DEG) * Mth.DEG_TO_RAD;
         float turn = Mth.wrapDegrees((atlas.tRot - atlas.rot) * Mth.RAD_TO_DEG) * Mth.DEG_TO_RAD;
         atlas.rot += turn * 0.4f;
-        atlas.open = Mth.clamp(atlas.open, 0.0f, 1.0f);
+        atlas.open = Math.clamp(atlas.open, 0.0f, 1.0f);
         atlas.time++;
         atlas.oFlip = atlas.flip;
-        float step = Mth.clamp((atlas.flipT - atlas.flip) * 0.4f, -0.2f, 0.2f);
+        float step = Math.clamp((atlas.flipT - atlas.flip) * 0.4f, -0.2f, 0.2f);
         atlas.flipA += (step - atlas.flipA) * 0.9f;
         atlas.flip += atlas.flipA;
     }

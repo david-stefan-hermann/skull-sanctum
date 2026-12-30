@@ -54,7 +54,7 @@ public class AltarMenu extends AbstractContainerMenu {
         };
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 3; col++) {
-                addSlot(new Slot(offerings, row * 3 + col, SLOT_X + col * 18, SLOT_Y + row * 18));
+                addSlot(new Slot(offerings, row * 3 + col, SLOT_X + col * 18, SLOT_Y + row * 18, Slot.Section.CONTAINER));
             }
         }
         addStandardInventorySlots(playerInventory, PLAYER_X, PLAYER_Y);

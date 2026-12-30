@@ -3,16 +3,18 @@ package skullsanctum.client.screen;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.ResolvableProfile;
@@ -47,6 +49,7 @@ public class HeadBrowserScreen extends Screen {
     private static final int BODY_H = PAGER_Y + PAGER_H - GRID_Y;
     private static final int VIAL_X = GRID_X + GRID_W + 7, VIAL_W = 15, VIAL_Y = GRID_Y, VIAL_H = BODY_H;
     private static final int BUY_W = 40, BUY_X = WIDTH - PAD - BUY_W;
+    private static final int TOOLTIP_W = 280; // the smallest screen is 320 wide
     private static final int SEARCH_DELAY = 6;
     private static final int HOLD_DELAY = 10, HOLD_REPEAT = 3, SLIDE_DELAY = 2;
     /** Pages kept, and how many pages on either side of the shown one are fetched ahead. */
@@ -216,8 +219,9 @@ public class HeadBrowserScreen extends Screen {
         // the purchase rings for the buyer alone, over the souls the sanctum lets go (ShopNetwork.buy); a stack
         // plays the level-up fanfare
         if (result.bought()) {
-            minecraft.getSoundManager().play(stackAsked ? SimpleSoundInstance.forUI(SoundEvents.PLAYER_LEVELUP, 1.2f, 0.6f)
-                    : SimpleSoundInstance.forUI(SoundEvents.EXPERIENCE_ORB_PICKUP, 0.9f, 0.6f));
+            minecraft.getSoundManager().play(stackAsked
+                    ? SimpleSoundInstance.forUI(BuiltInRegistries.SOUND_EVENT.wrapAsHolder(SoundEvents.PLAYER_LEVELUP), 1.2f, 0.6f)
+                    : SimpleSoundInstance.forUI(BuiltInRegistries.SOUND_EVENT.wrapAsHolder(SoundEvents.EXPERIENCE_ORB_PICKUP), 0.9f, 0.6f));
         }
         stackAsked = false;
     }
@@ -332,7 +336,7 @@ public class HeadBrowserScreen extends Screen {
                 while (row + rows < floor && vialInside(row + rows - y) == inside) rows++;
                 g.enableScissor(x + inside, row, x + VIAL_W - inside, row + rows);
                 for (int tileY = y + 1; tileY < row + rows; tileY += TILE) {
-                    if (tileY + TILE > row) g.blitSprite(RenderPipelines.GUI_TEXTURED, essence, x + 1, tileY, TILE, TILE);
+                    if (tileY + TILE > row) g.blitSprite(GuiPipeline.TEXTURED, essence, x + 1, tileY, TILE, TILE);
                 }
                 g.disableScissor();
                 row += rows;
@@ -456,7 +460,7 @@ public class HeadBrowserScreen extends Screen {
     /** The inventory key (E) closes the atlas, as it closes a chest; while typing in the search it is a letter. */
     @Override
     public boolean keyPressed(KeyEvent event) {
-        if (!search.isFocused() && minecraft.options.keyInventory.matches(event)) {
+        if (!isInputCaptured() && minecraft.options.keyInventory.matches(event)) {
             onClose();
             return true;
         }
@@ -475,16 +479,17 @@ public class HeadBrowserScreen extends Screen {
     // ---- drawing -------------------------------------------------------------------------------------------------
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
-        super.extractBackground(g, mouseX, mouseY, partialTick);
+    public void extractBackground(GuiGraphicsExtractor g) {
+        super.extractBackground(g);
         SanctumUi.stone(g, left, top, WIDTH, HEIGHT);
         SanctumUi.recess(g, left + searchX(), top + HEADER_Y - 1, BUY_X - 6 - searchX(), HEADER_H + 1);
         SanctumUi.recess(g, left + TABS_X, top + GRID_Y, TABS_W, BODY_H);
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
-        super.extractRenderState(g, mouseX, mouseY, partialTick);
+    public void extractRenderState(GuiGraphicsExtractor g) {
+        super.extractRenderState(g);
+        int mouseX = g.mouseX(), mouseY = g.mouseY();
         SanctumUi.header(g, font, left, top, title);
         drawBuy(g, mouseX, mouseY);
         drawTabs(g, mouseX, mouseY);
@@ -515,7 +520,7 @@ public class HeadBrowserScreen extends Screen {
         g.centeredText(font, Component.translatable(shiftHeld() ? "gui.skullsanctum.browser.buy_stack" : "gui.skullsanctum.browser.buy"),
                 x + BUY_W / 2, y + 2, active ? 0xFFE6FFE9 : SanctumUi.SOFT);
         if (active && overBuy(mouseX, mouseY)) {
-            g.setComponentTooltipForNextFrame(font, List.of(tooltip(picked)), mouseX, mouseY);
+            g.setTooltipForNextFrame(tooltip(picked), mouseX, mouseY);
         }
     }
 
@@ -536,12 +541,27 @@ public class HeadBrowserScreen extends Screen {
                 price = category.price();
             }
             int ink = selected ? 0xFFE6FFE9 : SanctumUi.INK;
-            g.text(font, font.plainSubstrByWidth(label.getString(), price >= 0 ? w - 6 - font.width(String.valueOf(price)) - 2 : w - 6), x + 3, y + 2, ink, false);
+            drawFitting(g, label, x + 3, y + 2, price >= 0 ? w - 6 - font.width(String.valueOf(price)) - 2 : w - 6, ink);
             if (price >= 0) {
                 String text = String.valueOf(price);
                 g.text(font, text, x + w - 3 - font.width(text), y + 2, selected ? 0xFFE6FFE9 : SanctumUi.INK_GREEN, false);
             }
         }
+    }
+
+    /** A label in full: one wider than {@code room} (a long category, a high price) is drawn smaller, not cut. */
+    private void drawFitting(GuiGraphicsExtractor g, Component label, int x, int y, int room, int ink) {
+        int width = font.width(label);
+        if (width <= room) {
+            g.text(font, label, x, y, ink, false);
+            return;
+        }
+        float scale = (float) room / width;
+        g.pose().pushMatrix();
+        g.pose().translate(x, y + font.lineHeight * (1 - scale) / 2);
+        g.pose().scale(scale, scale);
+        g.text(font, label, 0, 0, ink, false);
+        g.pose().popMatrix();
     }
 
     /** A category's name in the player's language when the mod knows it, else as the catalog writes it. */
@@ -566,14 +586,15 @@ public class HeadBrowserScreen extends Screen {
             g.textWithWordWrap(font, empty, gx + 10, gy + GRID_H / 2 - 10, GRID_W - 20, SanctumUi.SOFT, false);
             return;
         }
-        if (hovered >= 0) g.setComponentTooltipForNextFrame(font, List.of(tooltip(entries.get(hovered))), mouseX, mouseY);
+        if (hovered >= 0) g.setTooltipForNextFrame(tooltip(entries.get(hovered)), mouseX, mouseY);
     }
 
-    /** One line: the head's name and its price. */
-    private Component tooltip(ShopNetwork.Entry entry) {
+    /** The head's name and its price, in one line unless the name is too long for the smallest screen. */
+    private List<FormattedCharSequence> tooltip(ShopNetwork.Entry entry) {
         Component name = entry.index() == ShopNetwork.PLAYER_ENTRY
                 ? Component.translatable("gui.skullsanctum.browser.player_head", entry.name()) : Component.literal(entry.name());
-        return name.copy().append(" · ").append(Component.translatable("gui.skullsanctum.browser.price", entry.price()).withColor(SanctumUi.SOUL));
+        return font.split(name.copy().append(" · ").append(Component.translatable("gui.skullsanctum.browser.price", entry.price()).withColor(SanctumUi.SOUL)),
+                TOOLTIP_W);
     }
 
     private void drawPager(GuiGraphicsExtractor g, int mouseX, int mouseY) {
@@ -587,9 +608,21 @@ public class HeadBrowserScreen extends Screen {
             g.fill(barX + 1, y + PAGER_H - 3, barX + 1 + progress, y + PAGER_H - 1, sliding || slideTimer > 0 ? SanctumUi.SOUL : SanctumUi.SOUL_DARK);
         }
         if (messageTicks > 0 && message != null) {
-            g.centeredText(font, message, barX + barW / 2, y + 2, messageColor);
+            if (font.width(message) <= barW - 4) g.centeredText(font, message, barX + barW / 2, y + 2, messageColor);
+            else drawLongMessage(g, x, y + PAGER_H);
         } else if (total > 0) {
             g.centeredText(font, (page + 1) + " / " + pages, barX + barW / 2, y + 2, SanctumUi.LABEL);
+        }
+    }
+
+    /** A message too long for the page bar (a head with a long name): as many lines as it needs, over the pager and up. */
+    private void drawLongMessage(GuiGraphicsExtractor g, int x, int bottom) {
+        List<FormattedCharSequence> lines = font.split(message, GRID_W - 8);
+        int h = lines.size() * font.lineHeight + 3, y = bottom - h;
+        g.nextStratum(); // above the heads
+        SanctumUi.recess(g, x, y, GRID_W, h);
+        for (int i = 0; i < lines.size(); i++) {
+            g.centeredText(font, lines.get(i), x + GRID_W / 2, y + 2 + i * font.lineHeight, messageColor);
         }
     }
 

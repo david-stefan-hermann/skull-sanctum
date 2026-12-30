@@ -74,7 +74,7 @@ public final class DevClientHooks {
         if (done || minecraft.level == null || minecraft.player == null) return;
         ticks++;
         if (ticks == 1) { // the sounds a run plays, for the log (ALSOFT_DRIVERS=null lets them play without a device)
-            minecraft.getSoundManager().addListener((sound, events, range) -> LOGGER.info("Dev: sound {} pitch {}",
+            minecraft.getSoundManager().addListener((sound, events, range, played) -> LOGGER.info("Dev: sound {} pitch {}",
                     sound.getIdentifier(), sound.getPitch()));
         }
         if (!minecraft.gui.hud.isHidden()) minecraft.gui.hud.toggle();
@@ -140,7 +140,7 @@ public final class DevClientHooks {
             case "key" -> { // a key press as the keyboard sends it: key=e
                 // 26.3 key codes are scancodes, so look them up by their key.keyboard.* name like options.txt does
                 int key = com.mojang.blaze3d.platform.InputConstants.getKey("key.keyboard." + Character.toLowerCase(args[0].charAt(0))).getValue();
-                if (minecraft.gui.screen() != null) minecraft.gui.screen().keyPressed(new net.minecraft.client.input.KeyEvent(key, key, 0));
+                if (minecraft.gui.screen() != null) minecraft.gui.screen().keyPressed(new net.minecraft.client.input.KeyEvent(key, key, 0, false));
             }
             case "click" -> click(minecraft, args); // click seal|cell+N left|right: a real click through mouseClicked
             case "mouse" -> moveMouse(minecraft, Double.parseDouble(args[0]), Double.parseDouble(args[1]));
